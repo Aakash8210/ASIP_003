@@ -12,7 +12,7 @@ const httpServer = http.createServer(app);
 const io = initializeSocketServer(httpServer);
 
 // Start server
-const server = httpServer.listen(PORT, () => {
+const server = httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`[${new Date().toISOString()}] Server running in ${process.env.NODE_ENV || 'development'} mode`);
   console.log(`[${new Date().toISOString()}] Listening on port ${PORT}`);
   console.log(`[${new Date().toISOString()}] Socket.io signaling ready`);

@@ -1,0 +1,21 @@
+# Include only the application files needed for the Render backend image.
+**
+!backend/
+!backend/package.json
+!backend/package-lock.json
+!backend/server.js
+!backend/src/
+!backend/src/**
+!ai-service/
+!ai-service/requirements.txt
+!ai-service/app/
+!ai-service/app/**
+!ai-service/models/
+!ai-service/models/face_detection_yunet_2023mar.onnx
+!deploy/
+!deploy/Dockerfile
+!deploy/start-render.sh
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*
