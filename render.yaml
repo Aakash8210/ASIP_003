@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: asip-backend
+    name: interview-integrity-api
     runtime: docker
     plan: free
     dockerfilePath: ./deploy/Dockerfile
