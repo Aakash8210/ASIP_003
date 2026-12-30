@@ -1,3 +1,5 @@
+import { useAuth } from '@/hooks/useAuth'
+import { Modal } from '@/components/ui/Modal'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -20,6 +22,8 @@ const isCompleted = (i: AssignedInterview) => i.status === 'completed'
 const isUpcoming = (i: AssignedInterview) => !isOngoing(i) && !isCompleted(i)
 
 export function InterviewerDashboardPage() {
+  const { user } = useAuth()
+  const [requestOpen, setRequestOpen] = useState(false)
   const [interviews, setInterviews] = useState<AssignedInterview[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -83,6 +87,11 @@ export function InterviewerDashboardPage() {
             Assigned candidate sessions, live telemetry queue, and post-interview sign-off
           </p>
         </div>
+        <Button variant="neutral" onClick={() => setRequestOpen(true)}>Request new session</Button>
+        <Modal isOpen={requestOpen} onClose={() => setRequestOpen(false)} title="Request an interview">
+          <p className="mb-4">HR schedules interviews and assigns reviewers. Open a draft and add your HR contact, candidate and preferred time before sending.</p>
+          <a className="text-brand-500" href={'mailto:?subject=Interview%20request&body=' + encodeURIComponent('Please schedule an interview and assign me as reviewer.\nReviewer: ' + user?.name + ' (' + user?.email + ')\nCandidate: \nPreferred time and timezone: ')}>Open email draft</a>
+        </Modal>
         <Button className="gap-2" asChild>
           <Link to="/interviewer/interviews">
             <Calendar className="h-4 w-4" aria-hidden="true" />

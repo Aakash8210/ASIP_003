@@ -16,6 +16,8 @@ interface UseWebRTCOptions {
   interviewId?: string
   enabled?: boolean
   token?: string
+  startAudio?: boolean
+  startVideo?: boolean
 }
 
 interface UseWebRTCResult {
@@ -42,7 +44,7 @@ const ICE_SERVERS: RTCConfiguration = {
   ],
 }
 
-export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptions): UseWebRTCResult {
+export function useWebRTC({ interviewId, enabled = true, token, startAudio = true, startVideo = true }: UseWebRTCOptions): UseWebRTCResult {
   const [signalingState, setSignalingState] = useState<SignalingState>('idle')
   const [signalingError, setSignalingError] = useState<string | null>(null)
   const [peerConnectionState, setPeerConnectionState] = useState<PeerConnectionState>('disconnected')
@@ -61,14 +63,9 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
   const remoteParticipantRef = useRef<ParticipantInfo | null>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
 
-  // Keep refs up-to-date with latest state
-  useEffect(() => {
-    remoteParticipantRef.current = remoteParticipant
-  }, [remoteParticipant])
-
-  useEffect(() => {
-    localStreamRef.current = localStream
-  }, [localStream])
+  // Invalidate pending permission prompts on retry and unmount.
+  const mediaGeneration = useRef(0)
+  const invalidateMedia = useCallback(() => { mediaGeneration.current += 1 }, [])
 
   // Process queued ICE candidates after remote description is set
   const drainIceCandidates = useCallback(async (pc: RTCPeerConnection) => {
@@ -118,6 +115,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
           candidate: event.candidate.toJSON(),
           targetSocketId: remoteParticipantRef.current?.socketId,
         }
+        if (peerConnectionRef.current !== pc) return
         socketRef.current.emit('webrtc-ice-candidate', payload)
       }
     }
@@ -144,6 +142,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
       return
     }
 
+    const generation = ++mediaGeneration.current
     setMediaError(null)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -158,10 +157,20 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
         },
       })
 
+      if (generation !== mediaGeneration.current || !socketRef.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
+      localStreamRef.current?.getTracks().forEach(track => track.stop())
+      stream.getAudioTracks().forEach(track => { track.enabled = startAudio })
+      stream.getVideoTracks().forEach(track => { track.enabled = startVideo })
+      setIsMicMuted(!startAudio)
+      setIsVideoDisabled(!startVideo)
       setLocalStream(stream)
       localStreamRef.current = stream
 
       // If peer connection already exists, add tracks
+      socketRef.current.connect()
       const pc = peerConnectionRef.current
       if (pc) {
         const senders = pc.getSenders()
@@ -175,6 +184,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
         })
       }
     } catch (err) {
+      if (generation !== mediaGeneration.current) return
       const error = err as Error
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
         setMediaError('Camera and microphone access was denied. Please allow permissions in your browser.')
@@ -184,7 +194,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
         setMediaError(`Media device error: ${error.message || 'Unable to access camera/microphone.'}`)
       }
     }
-  }, [])
+  }, [startAudio, startVideo])
 
   // Create WebRTC Offer
   const createAndSendOffer = useCallback(async (targetSocketId?: string) => {
@@ -195,6 +205,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
       const offer = await pc.createOffer()
       await pc.setLocalDescription(offer)
 
+      if (peerConnectionRef.current !== pc || !socketRef.current) return
       socketRef.current.emit('webrtc-offer', {
         interviewId,
         sdp: offer,
@@ -224,6 +235,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
       const answer = await pc.createAnswer()
       await pc.setLocalDescription(answer)
 
+      if (peerConnectionRef.current !== pc || !socketRef.current) return
       socketRef.current.emit('webrtc-answer', {
         interviewId,
         sdp: answer,
@@ -250,9 +262,9 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
   // Handle incoming ICE Candidate
   const handleIceCandidate = useCallback(async (payload: WebRTCIceCandidatePayload) => {
     const pc = peerConnectionRef.current
-    if (!pc || !payload.candidate) return
+    if (!payload.candidate) return
 
-    if (pc.remoteDescription && pc.remoteDescription.type) {
+    if (pc?.remoteDescription && pc.remoteDescription.type) {
       try {
         await pc.addIceCandidate(new RTCIceCandidate(payload.candidate))
       } catch (err) {
@@ -298,12 +310,34 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
     const socket = createInterviewSocket(token)
     socketRef.current = socket
 
+    function resetPeer() {
+      const pc = peerConnectionRef.current
+      peerConnectionRef.current = null
+      pc?.close()
+      queuedCandidatesRef.current = []
+      remoteParticipantRef.current = null
+      setRemoteParticipant(null)
+      setRemoteStream(null)
+      setPeerConnectionState('disconnected')
+    }
+
+    function meet(peer: ParticipantInfo) {
+      if (remoteParticipantRef.current && remoteParticipantRef.current.socketId !== peer.socketId) resetPeer()
+      remoteParticipantRef.current = peer
+      setRemoteParticipant(peer)
+      // Only the interviewer negotiates, whichever participant arrived first.
+      if (peer.role === 'interviewee' && !peerConnectionRef.current) {
+        void createAndSendOffer(peer.socketId)
+      }
+    }
+
     socket.on('connect', () => {
       setSignalingState('connected')
       setSignalingError(null)
 
       // Join the interview room with server-side authorization check
       socket.emit('join-room', { interviewId }, (response: { status?: string; participants?: ParticipantInfo[]; error?: string }) => {
+        if (socketRef.current !== socket || !socket.connected) return
         if (response?.error) {
           setSignalingError(response.error)
           setSignalingState('error')
@@ -312,24 +346,18 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
 
         if (response?.participants && response.participants.length > 0) {
           const peer = response.participants[0]
-          setRemoteParticipant(peer)
-          // Initiate offer toward existing participant
-          createAndSendOffer(peer.socketId)
+          meet(peer)
         }
       })
     })
 
     socket.on('participant-joined', (participant: ParticipantInfo) => {
-      setRemoteParticipant(participant)
-      // Existing member initiates offer to newly joined participant
-      createAndSendOffer(participant.socketId)
+      meet(participant)
     })
 
     socket.on('participant-left', (participant: ParticipantInfo) => {
       if (remoteParticipantRef.current?.socketId === participant.socketId) {
-        setRemoteParticipant(null)
-        setRemoteStream(null)
-        setPeerConnectionState('disconnected')
+        resetPeer()
       }
     })
 
@@ -355,6 +383,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
     })
 
     socket.on('disconnect', (reason) => {
+      resetPeer()
       setSignalingState('disconnected')
       if (reason === 'io server disconnect') {
         socket.connect()
@@ -365,8 +394,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
       setSignalingError(data?.message || 'Socket error encountered')
     })
 
-    // Connect socket
-    socket.connect()
+    // Join only once tracks exist, including after permission retries.
 
     // Acquire local media streams
     requestMedia()
@@ -375,15 +403,12 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
       // Cleanup signaling socket
       if (socket.connected) {
         socket.emit('leave-room', { interviewId })
-        socket.disconnect()
       }
+      invalidateMedia()
+      socket.removeAllListeners()
+      socket.disconnect()
+      resetPeer()
       socketRef.current = null
-
-      // Cleanup WebRTC peer connection
-      if (peerConnectionRef.current) {
-        peerConnectionRef.current.close()
-        peerConnectionRef.current = null
-      }
 
       // Cleanup local media stream tracks
       if (localStreamRef.current) {
@@ -403,6 +428,7 @@ export function useWebRTC({ interviewId, enabled = true, token }: UseWebRTCOptio
     handleIceCandidate,
     handleOffer,
     interviewId,
+    invalidateMedia,
     requestMedia,
     token,
   ])

@@ -1,3 +1,5 @@
+import { apiClient, MeResponse } from '@/lib/api'
+import { useTheme } from '@/hooks/useTheme'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -44,6 +46,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/components/ui/Toast'
 
 export function HRSettingsPage() {
+  const { mode, setTheme, density, setDensity } = useTheme()
   const { user, updateProfile } = useAuth()
   const { success, danger } = useToast()
   const [activeTab, setActiveTab] = useState<'profile' | 'notifications' | 'security' | 'appearance' | 'integrations' | 'data' | 'advanced'>('profile')
@@ -57,6 +60,7 @@ export function HRSettingsPage() {
     phone: '',
     timezone: 'America/Los_Angeles',
     language: 'en',
+    ...user?.profile,
   })
 
   const [notifications, setNotifications] = useState({
@@ -110,9 +114,12 @@ export function HRSettingsPage() {
   const handleSave = async (section: string) => {
     setIsSaving(true)
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000))
       if (section === 'profile' && user) {
-        updateProfile({ name: profile.name })
+        const { name, title, phone, company, timezone, language } = profile
+        const result = await apiClient.patch<MeResponse>('/api/auth/me', {
+          name, profile: { title, phone, company, timezone, language },
+        })
+        updateProfile({ name: result.user.name, profile: result.user.profile })
       }
       success('Saved', `${section.charAt(0).toUpperCase() + section.slice(1)} settings updated successfully`)
     } catch {
@@ -189,7 +196,7 @@ export function HRSettingsPage() {
                 </div>
                 <div className="space-y-2">
                   <label className="label">Email</label>
-                  <Input type="email" value={profile.email} onChange={(e) => setProfile(p => ({ ...p, email: e.target.value }))} required />
+                  <Input type="email" value={profile.email} readOnly required />
                 </div>
                 <div className="space-y-2">
                   <label className="label">Company</label>
@@ -422,9 +429,9 @@ export function HRSettingsPage() {
                   ].map(t => (
                     <Button
                       key={t.value}
-                      variant={appearance.theme === t.value ? 'primary' : 'outline'}
+                      variant={mode === t.value ? 'primary' : 'outline'}
                       className="h-28 flex-col gap-2 text-left"
-                      onClick={() => setAppearance(p => ({ ...p, theme: t.value as typeof appearance.theme }))}
+                      onClick={() => setTheme(t.value as typeof mode)}
                     >
                       <t.icon className="h-6 w-6" aria-hidden="true" />
                       <span className="font-medium">{t.label}</span>
@@ -447,9 +454,9 @@ export function HRSettingsPage() {
                   ].map(d => (
                     <Button
                       key={d.value}
-                      variant={appearance.density === d.value ? 'primary' : 'outline'}
+                      variant={density === d.value ? 'primary' : 'outline'}
                       className="h-24 flex-col gap-2 text-left"
-                      onClick={() => setAppearance(p => ({ ...p, density: d.value as typeof appearance.density }))}
+                      onClick={() => setDensity(d.value)}
                     >
                       <span className="font-medium">{d.label}</span>
                       <span className="text-xs text-surface-500 dark:text-surface-400">{d.desc}</span>

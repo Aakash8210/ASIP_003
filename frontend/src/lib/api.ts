@@ -166,6 +166,7 @@ export class ApiClient {
   }
 
   async me(): Promise<MeResponse> {
+    await this.waitForAuthReady()
     return this.get('/api/auth/me')
   }
 
@@ -418,6 +419,7 @@ export class ApiClient {
 }
 
 export interface AuthUserShape {
+  profile?: Record<string, string>
   id: string
   name: string
   email: string

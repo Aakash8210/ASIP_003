@@ -67,7 +67,7 @@ export function initializeSocketServer(httpServer, options = {}) {
       }
 
       const user = await findUserById(decoded.sub);
-      if (!user) {
+      if (!user || user.status === 'inactive') {
         return next(new Error('User not found or token expired'));
       }
 
@@ -88,6 +88,22 @@ export function initializeSocketServer(httpServer, options = {}) {
   io.on('connection', (socket) => {
     // Automatically join personal notification room for user-targeted alert delivery
     socket.join(`user:${socket.user.id}`);
+
+    // Monitoring dashboards receive reviewer events without joining the media call.
+    socket.on('watch-interview', async (data, ack) => {
+      if (typeof ack !== 'function') return;
+      try {
+        const id = data?.interviewId;
+        if (!['hr', 'interviewer'].includes(socket.user.role) ||
+            !await authorizeInterviewAccess(socket.user.id, socket.user.backendRole, id)) {
+          return ack({ error: 'Review access required' });
+        }
+        await socket.join(`interview:${id}:reviewers`);
+        ack({ status: 'ok' });
+      } catch {
+        ack({ error: 'Could not subscribe to this interview' });
+      }
+    });
 
     // Join Interview Room with backend authorization
     socket.on('join-room', async (data, callback) => {

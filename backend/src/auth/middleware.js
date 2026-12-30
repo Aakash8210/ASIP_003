@@ -23,7 +23,7 @@ export async function authenticate(req, res, next) {
     }
 
     const user = await findUserById(payload.sub);
-    if (!user) {
+    if (!user || user.status === 'inactive') {
       const error = new Error('Invalid or expired authentication token');
       error.statusCode = 401;
       throw error;

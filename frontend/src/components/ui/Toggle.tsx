@@ -53,11 +53,16 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(
           variantClasses[variant],
           className
         )}
+        {...props}
         onClick={handleClick}
         aria-pressed={pressed}
-        {...props}
       >
-        {children}
+        {children ?? (
+          <span aria-hidden="true" className="flex w-10 items-center justify-between gap-1 text-xs">
+            {pressed ? 'On' : 'Off'}
+            <span className={cn('h-2.5 w-2.5 rounded-full border border-current', pressed && 'bg-current')} />
+          </span>
+        )}
       </button>
     )
   }

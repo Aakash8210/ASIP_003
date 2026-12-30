@@ -1,3 +1,5 @@
+import { requireDatabase } from '../config/database.js';
+import { COLLECTIONS } from '../db/collections.js';
 import { Router } from 'express';
 import { AppError, asyncHandler } from '../middleware/errorHandler.js';
 import { authenticate } from '../auth/middleware.js';
@@ -23,7 +25,7 @@ const PASSWORD_MIN_LENGTH = 8;
 // Application-facing user representation: product role (UI/UX) with the
 // stored backend role retained for roles without a product mapping.
 function shapeAuthUser(userDoc) {
-  return { ...toSafeUser(userDoc), role: toProductRole(userDoc.role) ?? userDoc.role };
+  return { ...toSafeUser(userDoc), profile: userDoc.profile ?? {}, role: toProductRole(userDoc.role) ?? userDoc.role };
 }
 
 function mapPersistenceError(error) {
@@ -123,7 +125,7 @@ router.post('/login', asyncHandler(async (req, res) => {
   }
 
   const user = await findUserByEmail(email);
-  if (!user || !user.password_hash) {
+  if (!user || user.status === 'inactive' || !user.password_hash) {
     throw new AppError('Invalid email or password', 401);
   }
 
@@ -160,6 +162,41 @@ router.get('/me', authenticate, asyncHandler(async (req, res) => {
     status: 'ok',
     user: shapeAuthUser(user),
   });
+}));
+
+router.patch('/me', authenticate, asyncHandler(async (req, res) => {
+  const { name, profile } = req.body || {};
+  if (typeof name !== 'string' || !name.trim() || name.length > 150 ||
+      !profile || typeof profile !== 'object' || Array.isArray(profile)) {
+    throw new AppError('A valid name and profile are required', 400);
+  }
+  const changes = { name: name.trim(), updated_at: new Date() };
+  for (const key of ['department', 'title', 'phone', 'timezone', 'language', 'bio', 'skills', 'currentRole', 'company', 'location']) {
+    if (!Object.hasOwn(profile, key)) continue;
+    if (typeof profile[key] !== 'string' || profile[key].length > 2000) {
+      throw new AppError('Invalid profile field', 400);
+    }
+    changes['profile.' + key] = profile[key].trim();
+  }
+  const user = await requireDatabase().collection(COLLECTIONS.USERS).findOneAndUpdate(
+    { _id: req.user.id }, { $set: changes }, { returnDocument: 'after' }
+  );
+  if (!user) throw new AppError('Account unavailable', 401);
+  res.json({ status: 'ok', user: shapeAuthUser(user) });
+}));
+
+router.post('/account-action', authenticate, asyncHandler(async (req, res) => {
+  const { action, password } = req.body || {};
+  if (!['Deactivate', 'Request data deletion'].includes(action)) throw new AppError('Invalid action', 400);
+  const user = await findUserById(req.user.id);
+  if (typeof password !== 'string' || !password || !user?.password_hash || !(await verifyPassword(password, user.password_hash))) {
+    throw new AppError('Check your password', 403);
+  }
+  const changes = action === 'Deactivate' ? { status: 'inactive' } : { deletion_requested_at: new Date() };
+  await requireDatabase().collection(COLLECTIONS.USERS).updateOne(
+    { _id: req.user.id }, { $set: { ...changes, updated_at: new Date() } }
+  );
+  res.json({ status: 'ok' });
 }));
 
 export default router;

@@ -53,5 +53,26 @@ export function formatInterviewDate(value: string | null): string {
   if (!value) return 'Not scheduled'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Not scheduled'
-  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  let prefs: Record<string, string> = {}
+  try {
+    const id = JSON.parse(localStorage.getItem('user') || '{}')?.id
+    if (id) prefs = JSON.parse(localStorage.getItem('asip.preferences.' + id) || '{}') || {}
+  } catch { /* use browser defaults */ }
+  if (!prefs.dateFormat && !prefs.timeFormat) {
+    return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  }
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const year = date.getFullYear()
+  const formats: Record<string, string> = {
+    us: `${month}/${day}/${year}`,
+    eu: `${day}/${month}/${year}`,
+    iso: `${year}-${month}-${day}`,
+    long: date.toLocaleDateString('en-US', { dateStyle: 'long' }),
+  }
+  const formatted = formats[prefs.dateFormat] || date.toLocaleDateString(undefined, { dateStyle: 'medium' })
+  const time = date.toLocaleTimeString(undefined, {
+    hour: '2-digit', minute: '2-digit', hour12: prefs.timeFormat ? prefs.timeFormat === '12h' : undefined,
+  })
+  return `${formatted}, ${time}`
 }

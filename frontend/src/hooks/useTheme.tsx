@@ -1,55 +1,48 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, ReactNode } from 'react'
 
 type Theme = 'light' | 'dark'
 
+type Mode = Theme | 'system'
 interface ThemeContextType {
+  mode: Mode
+  density: string
+  setDensity: (value: string) => void
   theme: Theme
   toggleTheme: () => void
-  setTheme: (theme: Theme) => void
+  setTheme: (theme: Mode) => void
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('theme') as Theme | null
-      if (stored) return stored
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-    }
-    return 'light'
+  const [mode, setTheme] = useState<Mode>(() => {
+    const value = localStorage.getItem('theme')
+    return value === 'dark' || value === 'light' ? value : 'system'
   })
-
-  useEffect(() => {
-    const root = document.documentElement
-    root.classList.remove('light', 'dark')
-    root.classList.add(theme)
-    localStorage.setItem('theme', theme)
-  }, [theme])
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    const handleChange = (e: MediaQueryListEvent) => {
-      const stored = localStorage.getItem('theme')
-      if (!stored) {
-        setThemeState(e.matches ? 'dark' : 'light')
-      }
-    }
-    mediaQuery.addEventListener('change', handleChange)
-    return () => mediaQuery.removeEventListener('change', handleChange)
+  const [density, setDensity] = useState(() => localStorage.getItem('density') || 'comfortable')
+  const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  const theme = mode === 'system' ? (dark ? 'dark' : 'light') : mode
+  useLayoutEffect(() => {
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    const sync = () => setDark(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
   }, [])
-
-  const toggleTheme = () => {
-    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'))
-  }
-
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme)
-  }
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('dark', theme === 'dark')
+    root.classList.toggle('light', theme === 'light')
+    root.style.colorScheme = theme
+    root.dataset.density = density
+    localStorage.setItem('theme', mode)
+    localStorage.setItem('density', density)
+  }, [theme, mode, density])
+  const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light')
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ mode, density, setDensity, theme, toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   )

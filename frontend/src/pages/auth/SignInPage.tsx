@@ -3,19 +3,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card'
 import { useAuth, getRoleDashboardPath } from '@/hooks/useAuth'
 import { useToast } from '@/components/ui/Toast'
 import { ApiError } from '@/lib/api'
-
-const isDemoSite = import.meta.env.VITE_DEMO_MODE === 'true'
-const demoSiteUrl = import.meta.env.VITE_DEMO_SITE_URL
-
-const DEMO_ACCOUNTS = [
-  { role: 'hr', label: 'HR Demo', email: 'hr@demo.com', password: 'Demo123456' },
-  { role: 'interviewer', label: 'Interviewer Demo', email: 'interviewer@demo.com', password: 'Demo123456' },
-  { role: 'interviewee', label: 'Candidate Demo', email: 'candidate@demo.com', password: 'Demo123456' },
-]
 
 export function SignInPage() {
   const navigate = useNavigate()
@@ -63,12 +54,6 @@ export function SignInPage() {
     e.preventDefault()
     if (!validateForm()) return
     await authenticate(email.trim(), password)
-  }
-
-  const handleDemoLogin = async (demoEmail: string, demoPassword: string) => {
-    setEmail(demoEmail)
-    setPassword(demoPassword)
-    await authenticate(demoEmail, demoPassword)
   }
 
   return (
@@ -159,32 +144,6 @@ export function SignInPage() {
             </p>
           </div>
         </CardContent>
-        {(import.meta.env.DEV || isDemoSite) && (
-        <CardFooter className="pt-0">
-          <div className="space-y-2 text-center text-sm text-surface-500 dark:text-surface-400">
-            {isDemoSite && <p>Public demo — use synthetic data only. Do not upload real interviews or personal data.</p>}
-            <p className="font-medium">Demo accounts (password: Demo123456):</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {DEMO_ACCOUNTS.map((demo) => (
-                <Button
-                  key={demo.label}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDemoLogin(demo.email, demo.password)}
-                  disabled={isLoading}
-                >
-                  {demo.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </CardFooter>
-        )}
-        {!isDemoSite && !import.meta.env.DEV && demoSiteUrl && (
-          <CardFooter className="justify-center pt-0">
-            <a className="text-sm font-medium text-brand-600 dark:text-brand-400" href={demoSiteUrl}>Try the separate demo workspace</a>
-          </CardFooter>
-        )}
       </Card>
     </div>
     </div>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import {
+  Phone,
+  Mail,
   User,
   Bell,
   Shield,
@@ -10,22 +12,12 @@ import {
   Sun,
   Monitor,
   Layers,
-  Key,
   RotateCcw,
-  Trash2,
   Download,
   Upload,
-  ExternalLink,
-  AlertTriangle,
-  CheckCircle,
   Save,
-  Mail,
-  Phone,
-  Calendar,
-  Video,
   Settings as SettingsIcon,
   Sliders,
-  Camera,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card'
@@ -34,7 +26,9 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Input } from '@/components/ui/Input'
 import { Label } from '@/components/ui/Label'
 import { Toggle } from '@/components/ui/Toggle'
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/Select'
+import { useSettings } from '@/hooks/useSettings'
+import { useTheme } from '@/hooks/useTheme'
+import { AccountActions, Integrations } from '@/components/AccountActions'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs'
 import { Textarea } from '@/components/ui/Textarea'
 import { Separator } from '@/components/ui/Separator'
@@ -44,6 +38,8 @@ export function IntervieweeSettingsPage() {
   const { success, warning, danger } = useToast()
   const [activeTab, setActiveTab] = useState<'profile' | 'notifications' | 'preferences' | 'security' | 'appearance' | 'integrations' | 'advanced'>('profile')
 
+  const { user, field, saveProfile, saving, selection, toggle } = useSettings()
+  const { mode, setTheme, density: currentDensity, setDensity } = useTheme()
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -81,87 +77,77 @@ export function IntervieweeSettingsPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="flex items-center gap-6">
-                <div className="relative">
-                  <Avatar name="Morgan Lee" size="xl" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Morgan" />
-                  <button className="absolute bottom-0 right-0 p-2 bg-brand-600 text-white rounded-full hover:bg-brand-700 transition-colors" aria-label="Change avatar">
-                    <Camera className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <div>
-                  <Button variant="neutral" className="gap-2"><Upload className="h-4 w-4" /> Change Photo</Button>
-                  <Button variant="ghost" size="sm" className="mt-2 text-danger-600 hover:text-danger-700">Remove Photo</Button>
-                </div>
+                <Avatar name={user?.name || ''} size="xl" />
+                <div className="min-w-0"><p className="font-semibold truncate">{user?.name}</p><p className="truncate">{user?.email}</p></div>
               </div>
               <Separator />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <Label htmlFor="firstName">First Name</Label>
-                  <Input id="firstName" defaultValue="Morgan" />
+                  <Input id="firstName" {...field("firstName")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="lastName">Last Name</Label>
-                  <Input id="lastName" defaultValue="Lee" />
+                  <Input id="lastName" {...field("lastName")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email Address</Label>
-                  <Input id="email" type="email" defaultValue="morgan.lee@email.com" />
+                  <Input id="email" type="email" {...field("email")} readOnly />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="phone">Phone Number</Label>
-                  <Input id="phone" type="tel" defaultValue="+1 (555) 987-6543" />
+                  <Input id="phone" type="tel" {...field("phone")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="currentRole">Current Role</Label>
-                  <Input id="currentRole" defaultValue="Security Engineer" />
+                  <Input id="currentRole" {...field("currentRole")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="company">Current Company</Label>
-                  <Input id="company" defaultValue="TechCorp Inc." />
+                  <Input id="company" {...field("company")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="location">Location</Label>
-                  <Input id="location" defaultValue="San Francisco, CA" />
+                  <Input id="location" {...field("location")} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="timezone">Timezone</Label>
-                  <Select>
-                    <SelectTrigger><SelectValue placeholder="Select timezone" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="utc-8">Pacific Time (UTC-8)</SelectItem>
-                      <SelectItem value="utc-7">Mountain Time (UTC-7)</SelectItem>
-                      <SelectItem value="utc-6">Central Time (UTC-6)</SelectItem>
-                      <SelectItem value="utc-5">Eastern Time (UTC-5)</SelectItem>
-                      <SelectItem value="utc-0">UTC</SelectItem>
-                      <SelectItem value="utc+1">Central European Time (UTC+1)</SelectItem>
-                      <SelectItem value="utc+9">Japan Standard Time (UTC+9)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <select className="input w-full" id="timezone" {...field("timezone")}>
+                  <option value="">Select timezone</option>
+                      <option value="utc-8">Pacific Time (UTC-8)</option>
+                      <option value="utc-7">Mountain Time (UTC-7)</option>
+                      <option value="utc-6">Central Time (UTC-6)</option>
+                      <option value="utc-5">Eastern Time (UTC-5)</option>
+                      <option value="utc-0">UTC</option>
+                      <option value="utc+1">Central European Time (UTC+1)</option>
+                      <option value="utc+9">Japan Standard Time (UTC+9)</option>
+                    <option value="Asia/Kolkata">India Standard Time (UTC+5:30)</option>
+                </select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="language">Preferred Language</Label>
-                  <Select>
-                    <SelectTrigger><SelectValue placeholder="Select language" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="en">English</SelectItem>
-                      <SelectItem value="es">Spanish</SelectItem>
-                      <SelectItem value="fr">French</SelectItem>
-                      <SelectItem value="de">German</SelectItem>
-                      <SelectItem value="ja">Japanese</SelectItem>
-                      <SelectItem value="zh">Chinese</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <select className="input w-full" id="language" {...field("language")}>
+                  <option value="">Select language</option>
+                      <option value="en">English</option>
+                      <option value="es">Spanish</option>
+                      <option value="fr">French</option>
+                      <option value="de">German</option>
+                      <option value="ja">Japanese</option>
+                      <option value="zh">Chinese</option>
+                    <option value="hi">Hindi</option>
+                </select>
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="bio">Professional Summary</Label>
-                <Textarea id="bio" rows={4} placeholder="Brief summary of your background, skills, and career goals..." defaultValue="Security Engineer with 5+ years of experience in application security, penetration testing, and secure code review. Passionate about building secure systems and mentoring junior engineers." />
+                <Textarea id="bio" rows={4} placeholder="Brief summary of your background, skills, and career goals..." {...field("bio")} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="skills">Key Skills (comma-separated)</Label>
-                <Input id="skills" defaultValue="Application Security, Penetration Testing, Secure Code Review, Python, Go, AWS, Kubernetes" />
+                <Input id="skills" {...field("skills")} />
               </div>
               <div className="flex justify-end pt-4 border-t border-surface-200 dark:border-surface-800">
-                <Button variant="primary" className="gap-2" onClick={() => success('Profile Updated', 'Your profile has been saved successfully')}>
+                <Button variant="primary" className="gap-2" onClick={saveProfile} loading={saving}>
                   <Save className="h-4 w-4" />
                   Save Changes
                 </Button>
@@ -192,7 +178,7 @@ export function IntervieweeSettingsPage() {
                     <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                   </div>
-                  <Toggle defaultChecked={!['weekly_digest'].includes(item.id)} />
+                  <Toggle {...toggle(item, !['weekly_digest'].includes(item.id))} />
                 </div>
               ))}
             </CardContent>
@@ -215,7 +201,7 @@ export function IntervieweeSettingsPage() {
                     <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                   </div>
-                  <Toggle defaultChecked />
+                  <Toggle {...toggle(item, true)} />
                 </div>
               ))}
             </CardContent>
@@ -238,7 +224,7 @@ export function IntervieweeSettingsPage() {
                     <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                   </div>
-                  <Toggle defaultChecked={item.defaultOn} />
+                  <Toggle {...toggle(item, item.defaultOn)} />
                 </div>
               ))}
             </CardContent>
@@ -253,29 +239,25 @@ export function IntervieweeSettingsPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2">
-                <Label>Preferred Interview Duration</Label>
-                <Select>
-                  <SelectTrigger><SelectValue placeholder="Select duration" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="30">30 minutes</SelectItem>
-                    <SelectItem value="45">45 minutes</SelectItem>
-                    <SelectItem value="60">60 minutes</SelectItem>
-                    <SelectItem value="90">90 minutes</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="duration">Preferred Interview Duration</Label>
+                <select className="input w-full" id="duration" {...selection("duration")}>
+                  <option value="">Select duration</option>
+                    <option value="30">30 minutes</option>
+                    <option value="45">45 minutes</option>
+                    <option value="60">60 minutes</option>
+                    <option value="90">90 minutes</option>
+                </select>
               </div>
               <div className="space-y-2">
-                <Label>Preferred Interview Types</Label>
-                <Select>
-                  <SelectTrigger><SelectValue placeholder="Select types" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="technical">Technical Screen</SelectItem>
-                    <SelectItem value="behavioral">Behavioral</SelectItem>
-                    <SelectItem value="system_design">System Design</SelectItem>
-                    <SelectItem value="coding">Live Coding</SelectItem>
-                    <SelectItem value="final">Final Interview</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="type">Preferred Interview Types</Label>
+                <select className="input w-full" id="type" {...selection("type")}>
+                  <option value="">Select types</option>
+                    <option value="technical">Technical Screen</option>
+                    <option value="behavioral">Behavioral</option>
+                    <option value="system_design">System Design</option>
+                    <option value="coding">Live Coding</option>
+                    <option value="final">Final Interview</option>
+                </select>
               </div>
               <Separator />
               <div className="space-y-4">
@@ -294,7 +276,7 @@ export function IntervieweeSettingsPage() {
                       <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                       <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                     </div>
-                    <Toggle defaultChecked={item.defaultOn} />
+                    <Toggle {...toggle(item, item.defaultOn)} />
                   </div>
                 ))}
               </div>
@@ -308,93 +290,37 @@ export function IntervieweeSettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Interviewer Name Display</Label>
-                <Select>
-                  <SelectTrigger><SelectValue placeholder="Select format" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="full">Full Name</SelectItem>
-                    <SelectItem value="first">First Name Only</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="nameFormat">Interviewer Name Display</Label>
+                <select className="input w-full" id="nameFormat" {...selection("nameFormat")}>
+                  <option value="">Select format</option>
+                    <option value="full">Full Name</option>
+                    <option value="first">First Name Only</option>
+                </select>
               </div>
               <div className="space-y-2">
-                <Label>Time Format</Label>
-                <Select>
-                  <SelectTrigger><SelectValue placeholder="Select format" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="12h">12 Hour (e.g., 2:30 PM)</SelectItem>
-                    <SelectItem value="24h">24 Hour (e.g., 14:30)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="timeFormat">Time Format</Label>
+                <select className="input w-full" id="timeFormat" {...selection("timeFormat")}>
+                  <option value="">Select format</option>
+                    <option value="12h">12 Hour (e.g., 2:30 PM)</option>
+                    <option value="24h">24 Hour (e.g., 14:30)</option>
+                </select>
               </div>
               <div className="space-y-2">
-                <Label>Date Format</Label>
-                <Select>
-                  <SelectTrigger><SelectValue placeholder="Select format" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="us">MM/DD/YYYY</SelectItem>
-                    <SelectItem value="eu">DD/MM/YYYY</SelectItem>
-                    <SelectItem value="iso">YYYY-MM-DD</SelectItem>
-                    <SelectItem value="long">Month D, YYYY</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="dateFormat">Date Format</Label>
+                <select className="input w-full" id="dateFormat" {...selection("dateFormat")}>
+                  <option value="">Select format</option>
+                    <option value="us">MM/DD/YYYY</option>
+                    <option value="eu">DD/MM/YYYY</option>
+                    <option value="iso">YYYY-MM-DD</option>
+                    <option value="long">Month D, YYYY</option>
+                </select>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="security" className="space-y-6 animate-fade-in">
-          <Card className="border-surface-200 dark:border-surface-800">
-            <CardHeader>
-              <CardTitle>Two-Factor Authentication</CardTitle>
-              <CardDescription>Add an extra layer of security to your account</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-brand-100 dark:bg-brand-900/30 rounded-lg">
-                    <Shield className="h-6 w-6 text-brand-600" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-surface-900 dark:text-surface-50">Authenticator App</p>
-                    <p className="text-sm text-surface-500 dark:text-surface-400">Use Google Authenticator, Authy, or similar</p>
-                  </div>
-                </div>
-                <Badge variant="success" className="gap-1">
-                  <CheckCircle className="h-3 w-3" />
-                  Enabled
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-surface-100 dark:bg-surface-700 rounded-lg">
-                    <Phone className="h-6 w-6 text-surface-500" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-surface-900 dark:text-surface-50">SMS Backup</p>
-                    <p className="text-sm text-surface-500 dark:text-surface-400">Receive codes via text message</p>
-                  </div>
-                </div>
-                <Button variant="neutral" size="sm">Set Up</Button>
-              </div>
-              <div className="flex items-center justify-between p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-surface-100 dark:bg-surface-700 rounded-lg">
-                    <Key className="h-6 w-6 text-surface-500" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-surface-900 dark:text-surface-50">Recovery Codes</p>
-                    <p className="text-sm text-surface-500 dark:text-surface-400">Backup codes for account recovery</p>
-                  </div>
-                </div>
-                <Button variant="neutral" size="sm" className="gap-1" onClick={() => {}}>
-                  <Download className="h-3 w-3" />
-                  View Codes
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
+          <AccountActions />
           <Card className="border-surface-200 dark:border-surface-800">
             <CardHeader>
               <CardTitle>Session Management</CardTitle>
@@ -402,18 +328,16 @@ export function IntervieweeSettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Session Timeout</Label>
-                <Select>
-                  <SelectTrigger><SelectValue placeholder="Select timeout" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="30">30 minutes</SelectItem>
-                    <SelectItem value="60">1 hour</SelectItem>
-                    <SelectItem value="120">2 hours</SelectItem>
-                    <SelectItem value="240">4 hours</SelectItem>
-                    <SelectItem value="480">8 hours</SelectItem>
-                    <SelectItem value="never">Never (Stay logged in)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="timeout">Session Timeout</Label>
+                <select className="input w-full" id="timeout" {...selection("timeout")}>
+                  <option value="">Select timeout</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">1 hour</option>
+                    <option value="120">2 hours</option>
+                    <option value="240">4 hours</option>
+                    <option value="480">8 hours</option>
+                    <option value="never">Never (Stay logged in)</option>
+                </select>
               </div>
               <div className="space-y-4">
                 {[
@@ -426,7 +350,7 @@ export function IntervieweeSettingsPage() {
                       <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                       <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                     </div>
-                    <Toggle defaultChecked={item.defaultOn} />
+                    <Toggle {...toggle(item, item.defaultOn)} />
                   </div>
                 ))}
               </div>
@@ -450,38 +374,13 @@ export function IntervieweeSettingsPage() {
                       <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                       <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                     </div>
-                    <Toggle defaultChecked={item.defaultOn} />
+                    <Toggle {...toggle(item, item.defaultOn)} />
                   </div>
                 ))}
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-surface-200 dark:border-surface-800 border-danger-200 dark:border-danger-900/30">
-            <CardHeader>
-              <CardTitle className="text-danger-600 flex items-center gap-2"><AlertTriangle className="h-5 w-5" /> Danger Zone</CardTitle>
-              <CardDescription>Irreversible actions that affect your account</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-danger-50 dark:bg-danger-900/20 rounded-lg border border-danger-200 dark:border-danger-900/30">
-                <div>
-                  <p className="font-medium text-danger-700 dark:text-danger-300">Deactivate Candidate Account</p>
-                  <p className="text-sm text-danger-600 dark:text-danger-400">Temporarily disable your candidate access. You can reactivate later.</p>
-                </div>
-                <Button variant="danger" size="sm">Deactivate</Button>
-              </div>
-              <div className="flex items-center justify-between p-4 bg-danger-50 dark:bg-danger-900/20 rounded-lg border border-danger-200 dark:border-danger-900/30">
-                <div>
-                  <p className="font-medium text-danger-700 dark:text-danger-300">Delete All Interview Data</p>
-                  <p className="text-sm text-danger-600 dark:text-danger-400">Permanently delete all your interview recordings, transcripts, and reports.</p>
-                </div>
-                <Button variant="danger" size="sm" onClick={() => danger('Action Required', 'This would permanently delete data')}>
-                  <Trash2 className="h-3 w-3" />
-                  Delete Data
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
         </TabsContent>
 
         <TabsContent value="appearance" className="space-y-6 animate-fade-in">
@@ -499,17 +398,17 @@ export function IntervieweeSettingsPage() {
                 ].map(theme => (
                   <button
                     key={theme.id}
-                    className={cn('relative p-6 rounded-xl border-2 transition-all text-left', theme.id === 'system' ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20' : 'border-surface-200 dark:border-surface-700 hover:border-brand-300 dark:hover:border-brand-700')}
-                    onClick={() => success('Theme Changed', `Switched to ${theme.label} mode`)}
+                    className={cn('relative p-6 rounded-xl border-2 transition-all text-left', theme.id === mode ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20' : 'border-surface-200 dark:border-surface-700 hover:border-brand-300 dark:hover:border-brand-700')}
+                    aria-pressed={mode === theme.id} onClick={() => setTheme(theme.id as typeof mode)}
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <div className={cn('p-3 rounded-lg', theme.id === 'system' ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-surface-100 dark:bg-surface-800')}>
+                      <div className={cn('p-3 rounded-lg', theme.id === mode ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-surface-100 dark:bg-surface-800')}>
                         <theme.icon className="h-6 w-6 text-surface-600 dark:text-surface-400" aria-hidden="true" />
                       </div>
                     </div>
                     <p className="font-medium text-surface-900 dark:text-surface-50">{theme.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">{theme.desc}</p>
-                    {theme.id === 'system' && (
+                    {theme.id === mode && (
                       <div className="absolute top-2 right-2 bg-brand-500 text-white text-xs px-2 py-0.5 rounded-full">Active</div>
                     )}
                   </button>
@@ -532,17 +431,17 @@ export function IntervieweeSettingsPage() {
                 ].map(density => (
                   <button
                     key={density.id}
-                    className={cn('relative p-6 rounded-xl border-2 transition-all text-left', density.id === 'comfortable' ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20' : 'border-surface-200 dark:border-surface-700 hover:border-brand-300 dark:hover:border-brand-700')}
-                    onClick={() => success('Density Changed', `Switched to ${density.label} mode`)}
+                    className={cn('relative p-6 rounded-xl border-2 transition-all text-left', density.id === currentDensity ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20' : 'border-surface-200 dark:border-surface-700 hover:border-brand-300 dark:hover:border-brand-700')}
+                    aria-pressed={currentDensity === density.id} onClick={() => setDensity(density.id)}
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <div className={cn('p-3 rounded-lg', density.id === 'comfortable' ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-surface-100 dark:bg-surface-800')}>
+                      <div className={cn('p-3 rounded-lg', density.id === currentDensity ? 'bg-brand-100 dark:bg-brand-900/30' : 'bg-surface-100 dark:bg-surface-800')}>
                         <density.icon className="h-6 w-6 text-surface-600 dark:text-surface-400" aria-hidden="true" />
                       </div>
                     </div>
                     <p className="font-medium text-surface-900 dark:text-surface-50">{density.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">{density.desc}</p>
-                    {density.id === 'comfortable' && (
+                    {density.id === currentDensity && (
                       <div className="absolute top-2 right-2 bg-brand-500 text-white text-xs px-2 py-0.5 rounded-full">Active</div>
                     )}
                   </button>
@@ -569,7 +468,7 @@ export function IntervieweeSettingsPage() {
                     <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                   </div>
-                  <Toggle defaultChecked={item.defaultOn} />
+                  <Toggle {...toggle(item, item.defaultOn)} />
                 </div>
               ))}
             </CardContent>
@@ -577,75 +476,7 @@ export function IntervieweeSettingsPage() {
         </TabsContent>
 
         <TabsContent value="integrations" className="space-y-6 animate-fade-in">
-          <Card className="border-surface-200 dark:border-surface-800">
-            <CardHeader>
-              <CardTitle>Calendar Integration</CardTitle>
-              <CardDescription>Sync interview schedules with your personal calendar</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                { id: 'google_calendar', label: 'Google Calendar', icon: Calendar, status: 'connected', color: 'text-brand-600', bgColor: 'bg-brand-100 dark:bg-brand-900/30', desc: 'Synced as morgan.lee@gmail.com' },
-                { id: 'outlook_calendar', label: 'Outlook Calendar', icon: Calendar, status: 'disconnected', color: 'text-surface-500', bgColor: 'bg-surface-100 dark:bg-surface-800', desc: 'Not connected' },
-                { id: 'apple_calendar', label: 'Apple Calendar', icon: Calendar, status: 'disconnected', color: 'text-surface-500', bgColor: 'bg-surface-100 dark:bg-surface-800', desc: 'Not connected' },
-              ].map(cal => (
-                <div key={cal.id} className="flex items-center justify-between p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
-                  <div className="flex items-center gap-4">
-                    <div className={cn('p-3 rounded-lg', cal.bgColor)}>
-                      <cal.icon className={cn('h-6 w-6', cal.color)} aria-hidden="true" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-surface-900 dark:text-surface-50">{cal.label}</p>
-                      <p className="text-sm text-surface-500 dark:text-surface-400">{cal.desc}</p>
-                    </div>
-                  </div>
-                  <Button variant={cal.status === 'connected' ? 'outline' : 'primary'} size="sm" className="gap-1">
-                    {cal.status === 'connected' ? (
-                      <>
-                        <ExternalLink className="h-3 w-3" />
-                        Manage
-                      </>
-                    ) : (
-                      <>
-                        <Link className="h-3 w-3" />
-                        Connect
-                      </>
-                    )}
-                  </Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <Card className="border-surface-200 dark:border-surface-800">
-            <CardHeader>
-              <CardTitle>Video Platforms</CardTitle>
-              <CardDescription>Preferred video conferencing platforms for interviews</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {[
-                { id: 'teams', label: 'Microsoft Teams', icon: Video, status: 'available', color: 'text-blue-600', bgColor: 'bg-blue-100 dark:bg-blue-900/30', desc: 'Installed and ready' },
-                { id: 'zoom', label: 'Zoom', icon: Video, status: 'available', color: 'text-blue-600', bgColor: 'bg-blue-100 dark:bg-blue-900/30', desc: 'Installed and ready' },
-                { id: 'meet', label: 'Google Meet', icon: Video, status: 'available', color: 'text-blue-600', bgColor: 'bg-blue-100 dark:bg-blue-900/30', desc: 'Browser-based, no install needed' },
-              ].map(vc => (
-                <div key={vc.id} className="flex items-center justify-between p-4 bg-surface-50 dark:bg-surface-800/50 rounded-lg border border-surface-200 dark:border-surface-700">
-                  <div className="flex items-center gap-4">
-                    <div className={cn('p-3 rounded-lg', vc.bgColor)}>
-                      <vc.icon className={cn('h-6 w-6', vc.color)} aria-hidden="true" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-surface-900 dark:text-surface-50">{vc.label}</p>
-                      <p className="text-sm text-surface-500 dark:text-surface-400">{vc.desc}</p>
-                    </div>
-                  </div>
-                  <Badge variant="success" className="gap-1">
-                    <CheckCircle className="h-3 w-3" />
-                    Ready
-                  </Badge>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
+          <Integrations />
           <Card className="border-surface-200 dark:border-surface-800">
             <CardHeader>
               <CardTitle>Communication Preferences</CardTitle>
@@ -667,7 +498,7 @@ export function IntervieweeSettingsPage() {
                       <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                     </div>
                   </div>
-                  <Toggle defaultChecked={item.enabled} />
+                  <Toggle {...toggle(item, item.enabled)} />
                 </div>
               ))}
             </CardContent>
@@ -697,7 +528,7 @@ export function IntervieweeSettingsPage() {
                     </div>
                     <p className="text-sm text-surface-500 dark:text-surface-400">{feature.desc}</p>
                   </div>
-                  <Toggle defaultChecked={feature.defaultOn} />
+                  <Toggle {...toggle(feature, feature.defaultOn)} />
                 </div>
               ))}
             </CardContent>
@@ -721,7 +552,7 @@ export function IntervieweeSettingsPage() {
                     <p className="font-medium text-surface-900 dark:text-surface-50">{item.label}</p>
                     <p className="text-sm text-surface-500 dark:text-surface-400">{item.desc}</p>
                   </div>
-                  <Toggle defaultChecked={item.defaultOn} />
+                  <Toggle {...toggle(item, item.defaultOn)} />
                 </div>
               ))}
             </CardContent>

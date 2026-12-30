@@ -1,3 +1,5 @@
+import { useAuth } from '@/hooks/useAuth'
+import { displayName, readPreferences } from '@/hooks/useSettings'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -41,6 +43,8 @@ import { useWebRTC } from '@/hooks/useWebRTC'
 export function InterviewerInterviewRoomPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const [prefs] = useState(() => readPreferences(user?.id))
 
   const [room, setRoom] = useState<InterviewRoomContext | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -351,16 +355,16 @@ export function InterviewerInterviewRoomPage() {
               {room.interview.title}
             </h1>
             <p className="text-xs text-surface-500 dark:text-surface-400">
-              Candidate: <span className="font-medium text-surface-700 dark:text-surface-300">{room.candidate?.name ?? 'Candidate'}</span>
+              Candidate: <span className="font-medium text-surface-700 dark:text-surface-300">{displayName(room.candidate?.name ?? 'Candidate', prefs.nameFormat)}</span>
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-700 text-xs font-mono text-surface-700 dark:text-surface-300">
+          {prefs.show_timer !== false && (<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-700 text-xs font-mono text-surface-700 dark:text-surface-300">
             <Clock className="h-3.5 w-3.5 text-surface-500" aria-hidden="true" />
-            <span>{formatElapsed(elapsedSeconds)}</span>
-          </div>
+            <span>{formatElapsed(elapsedSeconds)}{prefs.duration ? ' / ' + prefs.duration + ' min' : ''}</span>
+          </div>)}
 
           {/* Signaling State Badge */}
           {signalingState === 'connected' ? (
@@ -582,7 +586,7 @@ export function InterviewerInterviewRoomPage() {
         <Card className="border-surface-200 dark:border-surface-800 bg-surface-900 text-white min-h-[340px] flex flex-col justify-between overflow-hidden relative">
           <div className="p-3 flex items-center justify-between z-10">
             <span className="text-xs font-medium px-2 py-1 rounded bg-black/50 backdrop-blur-sm">
-              {remoteParticipant?.name || room.candidate?.name || 'Candidate'}
+              {displayName(remoteParticipant?.name || room.candidate?.name || 'Candidate', prefs.nameFormat)}
             </span>
             <Badge variant="neutral" className="bg-brand-500/80 text-white text-[11px] border-none">
               Candidate
@@ -604,7 +608,7 @@ export function InterviewerInterviewRoomPage() {
                 <User className="h-10 w-10 text-surface-400" aria-hidden="true" />
               </div>
               <p className="font-medium text-surface-200">
-                {remoteParticipant?.name || room.candidate?.name || 'Candidate'}
+                {displayName(remoteParticipant?.name || room.candidate?.name || 'Candidate', prefs.nameFormat)}
               </p>
               <p className="text-xs text-surface-400 mt-1 max-w-xs">
                 {peerConnectionState === 'connecting'

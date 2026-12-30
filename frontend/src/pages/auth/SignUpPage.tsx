@@ -21,6 +21,7 @@ export function SignUpPage() {
     company: '',
     acceptTerms: false,
   })
+  const [showConfirmation, setShowConfirmation] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -32,9 +33,9 @@ export function SignUpPage() {
     } else if (formData.name.trim().length < 2) {
       newErrors.name = 'Name must be at least 2 characters'
     }
-    if (!formData.email) {
+    if (!formData.email.trim()) {
       newErrors.email = 'Email is required'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       newErrors.email = 'Please enter a valid email address'
     }
     if (!formData.password) {
@@ -65,7 +66,7 @@ export function SignUpPage() {
     try {
       const user = await register({
         name: formData.name,
-        email: formData.email,
+        email: formData.email.trim(),
         password: formData.password,
         role: formData.role,
         organizationName: formData.company,
@@ -74,7 +75,8 @@ export function SignUpPage() {
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.statusCode === 409) {
-          danger('Sign up failed', 'An account with this email already exists')
+          setErrors({ email: 'Already registered. Sign in with this email or use a different one.' })
+          document.getElementById('email')?.scrollIntoView({ block: 'center' })
         } else if (error.statusCode === 0 || error.statusCode >= 500) {
           danger('Server unavailable', 'The service may be starting. Please try again shortly.')
         } else {
@@ -221,7 +223,13 @@ export function SignUpPage() {
               <label htmlFor="confirmPassword" className="label">Confirm Password</label>
               <Input
                 id="confirmPassword"
-                type={showPassword ? 'text' : 'password'}
+                type={showConfirmation ? 'text' : 'password'}
+                rightIcon={
+                  <button type="button" aria-label={showConfirmation ? 'Hide confirmation password' : 'Show confirmation password'}
+                    onClick={() => setShowConfirmation(prev => !prev)}>
+                    {showConfirmation ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                }
                 value={formData.confirmPassword}
                 onChange={(e) => handleChange('confirmPassword', e.target.value)}
                 placeholder="••••••••"

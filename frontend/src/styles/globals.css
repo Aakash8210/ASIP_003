@@ -285,3 +285,10 @@
     }
   }
 }
+
+:root[data-density="compact"] { font-size: 90%; }
+:root[data-density="spacious"] { font-size: 110%; }
+:root[data-large-text="true"] { font-size: 125%; }
+:root[data-high-contrast="true"] body { filter: contrast(1.2); }
+:root[data-focus="true"] :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+:root[data-reduce-motion="true"] * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

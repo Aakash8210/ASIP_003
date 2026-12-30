@@ -71,10 +71,7 @@ Dockerfile, and a **second** Vercel project rooted at `frontend`.
    public accounts idempotently before accepting requests; it refuses to seed
    in a non-demo database. Configure health check path `/ready`.
 3. In the demo Vercel project set `VITE_API_BASE_URL` to the demo Render
-   origin and `VITE_DEMO_MODE=true`. The demo login buttons will appear there.
-   Public demo users must use synthetic data only.
-4. Optionally set `VITE_DEMO_SITE_URL` in the live Vercel project to the demo
-   site's exact HTTPS URL and redeploy. This adds a link to the isolated demo
-   workspace without changing the live site's authentication or database.
+   origin. Sign in manually using the seeded credentials. Use synthetic data
+   only. The frontend does not display credentials or link to the demo site.
 
 Do not reuse the live database user or JWT secret for the demo service.

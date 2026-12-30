@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -47,8 +47,10 @@ import { createInterviewSocket, Socket } from '@/lib/socket'
 export function InterviewerLivePage() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const interviewIdParam = searchParams.get('interviewId')
+  const routeId = useParams().id
+  const interviewIdParam = routeId || searchParams.get('interviewId')
 
+  const [refreshCount, refresh] = useState(0)
   const [availableSessions, setAvailableSessions] = useState<Array<{ id: string; title: string; status: string }>>([])
   const [selectedInterviewId, setSelectedInterviewId] = useState<string>(interviewIdParam || '')
   const [snapshot, setSnapshot] = useState<LiveMonitoringSnapshot | null>(null)
@@ -74,6 +76,11 @@ export function InterviewerLivePage() {
   useEffect(() => {
     if (!selectedInterviewId) return
     const s = createInterviewSocket()
+    s.on('connect', () => {
+      s.emit('watch-interview', { interviewId: selectedInterviewId }, (result: { error?: string }) => {
+        if (s.connected && result.error) setLoadError(result.error)
+      })
+    })
     s.connect()
     setSocket(s)
     return () => {
@@ -106,22 +113,23 @@ export function InterviewerLivePage() {
           }
         }
       } catch (err) {
-        console.error('Failed to load sessions for live monitoring:', err)
+        if (isMounted) setLoadError(err instanceof ApiError ? err.message : 'Unable to load sessions.')
       }
     }
 
+    setLoadError(null)
     fetchSessions()
     return () => {
       isMounted = false
     }
-  }, [user?.role, selectedInterviewId])
+  }, [user?.role, selectedInterviewId, refreshCount])
 
   // Synchronize URL query parameter when selection changes
   useEffect(() => {
-    if (selectedInterviewId && selectedInterviewId !== interviewIdParam) {
+    if (!routeId && selectedInterviewId && selectedInterviewId !== interviewIdParam) {
       setSearchParams({ interviewId: selectedInterviewId }, { replace: true })
     }
-  }, [selectedInterviewId, interviewIdParam, setSearchParams])
+  }, [routeId, selectedInterviewId, interviewIdParam, setSearchParams])
 
   // 2. Load live monitoring snapshot for selected session
   const loadSnapshot = useCallback(async (isManualRefresh = false) => {
@@ -294,6 +302,7 @@ export function InterviewerLivePage() {
         <div className="flex items-center gap-3">
           <div className="relative">
             <select
+              disabled={!!routeId}
               value={selectedInterviewId}
               onChange={(e) => setSelectedInterviewId(e.target.value)}
               className="text-xs rounded-lg border border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-800 text-surface-900 dark:text-surface-100 px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-brand-500 min-w-[220px]"
@@ -315,8 +324,8 @@ export function InterviewerLivePage() {
             variant="neutral"
             size="sm"
             className="gap-1.5"
-            onClick={() => loadSnapshot(true)}
-            disabled={isRefreshing || !selectedInterviewId}
+            onClick={() => selectedInterviewId ? loadSnapshot(true) : refresh(n => n + 1)}
+            disabled={isRefreshing}
             title="Refresh snapshot telemetry"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -336,7 +345,7 @@ export function InterviewerLivePage() {
             <AlertTriangle className="h-8 w-8 text-rose-600 dark:text-rose-400 mx-auto" />
             <h2 className="text-base font-semibold text-rose-900 dark:text-rose-100">Unable to load monitoring state</h2>
             <p className="text-xs text-rose-700 dark:text-rose-300 max-w-md mx-auto">{loadError}</p>
-            <Button variant="neutral" size="sm" onClick={() => loadSnapshot()}>
+            <Button variant="neutral" size="sm" onClick={() => selectedInterviewId ? loadSnapshot() : refresh(n => n + 1)}>
               Retry
             </Button>
           </CardContent>
@@ -346,7 +355,9 @@ export function InterviewerLivePage() {
           <CardContent className="max-w-md mx-auto space-y-3">
             <Video className="h-10 w-10 text-surface-400 mx-auto" />
             <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100">No session selected</h2>
-            <p className="text-xs text-surface-500">Select an active or upcoming interview session from the menu above to monitor.</p>
+            <p className="text-xs text-surface-500">{availableSessions.length ? 'Select a session above.' : 'No sessions available. HR must schedule the interview and assign the reviewer before monitoring can begin.'}</p>
+            <Link className="text-brand-500" to={user?.role === 'hr' ? '/hr/interviews/new' : '/interviewer/interviews'}>{user?.role === 'hr' ? 'Schedule interview' : 'View assigned interviews'}</Link>
+
           </CardContent>
         </Card>
       ) : (
