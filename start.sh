@@ -3,10 +3,10 @@
 # AI INTERVIEW INTEGRITY PLATFORM — STARTUP CONTROLLER
 # ==============================================================================
 # Starts all services required for the AI Interview Monitoring System:
-#   1. MongoDB (Port 27017 - checks existing or launches daemon)
-#   2. AI Service (Port 8000 - FastAPI / Uvicorn with Face Detection)
-#   3. Backend API (Port 3001 - Node.js Express / Socket.io)
-#   4. Frontend Web (Port 5180 - Vite Dev Server)
+#   Database: MongoDB Atlas (external, configured in backend/.env)
+#   1. AI Service (Port 8000 - FastAPI / Uvicorn with Face Detection)
+#   2. Backend API (Port 3001 - Node.js Express / Socket.io)
+#   3. Frontend Web (Port 5180 - Vite Dev Server)
 #
 # Usage:
 #   ./start.sh
@@ -230,57 +230,21 @@ fi
 echo ""
 
 # ------------------------------------------------------------------------------
-# 1. MongoDB Service (Port 27017)
+# MongoDB Atlas configuration (no local database daemon)
 # ------------------------------------------------------------------------------
-log_step "Checking Database (MongoDB on port 27017)..."
-
-if is_port_in_use 27017; then
-  log_success "MongoDB is active on port 27017 (existing service)."
-else
-  log_info "MongoDB not listening on port 27017. Attempting to start local instance..."
-  MONGOD_BIN=$(command -v mongod 2>/dev/null || true)
-  MONGOD_CONF=""
-  
-  if [ -f "/opt/homebrew/etc/mongod.conf" ]; then
-    MONGOD_CONF="/opt/homebrew/etc/mongod.conf"
-  elif [ -f "/usr/local/etc/mongod.conf" ]; then
-    MONGOD_CONF="/usr/local/etc/mongod.conf"
-  elif [ -f "/etc/mongod.conf" ]; then
-    MONGOD_CONF="/etc/mongod.conf"
-  fi
-
-  if [ -n "$MONGOD_BIN" ] && [ -n "$MONGOD_CONF" ]; then
-    echo "=== Startup: $(date) ===" >> "$LOG_DIR/mongodb.log"
-    MONGO_PID=$(spawn_daemon "$SCRIPT_DIR" "$LOG_DIR/mongodb.log" "$MONGOD_BIN" --config "$MONGOD_CONF")
-    echo "$MONGO_PID" > "$PID_DIR/mongodb.pid"
-    STARTED_SERVICES+=("mongodb")
-    
-    # Wait for MongoDB to become ready
-    READY=0
-    for _ in $(seq 1 20); do
-      if is_port_in_use 27017; then
-        READY=1
-        break
-      fi
-      sleep 0.5
-    done
-
-    if [ "$READY" -eq 1 ]; then
-      log_success "MongoDB started on port 27017 (PID ${MONGO_PID})."
-    else
-      log_error "MongoDB failed to listen on port 27017 within 10s."
-      tail -n 15 "$LOG_DIR/mongodb.log" 2>/dev/null || true
-      exit 1
-    fi
-  else
-    log_error "MongoDB is not running on port 27017, and mongod binary/config could not be located."
-    log_info "Please start MongoDB with 'brew services start mongodb-community' or run mongod."
-    exit 1
-  fi
+log_step "Checking MongoDB Atlas configuration..."
+if ! (cd "$SCRIPT_DIR/backend" && node --input-type=module -e '
+  import "dotenv/config";
+  import { getAtlasUri } from "./src/config/database.js";
+  try { getAtlasUri(); } catch (error) { console.error(error.message); process.exit(1); }
+'); then
+  log_error "Set MONGODB_URI in backend/.env or the process environment before starting."
+  exit 1
 fi
+log_success "MongoDB Atlas configuration present."
 
 # ------------------------------------------------------------------------------
-# 2. AI Service (Port 8000)
+# 1. AI Service (Port 8000)
 # ------------------------------------------------------------------------------
 log_step "Starting AI Service (FastAPI on port 8000)..."
 
@@ -333,7 +297,7 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 3. Backend API Service (Port 3001)
+# 2. Backend API Service (Port 3001)
 # ------------------------------------------------------------------------------
 log_step "Starting Backend API (Node.js / Express on port 3001)..."
 
@@ -386,7 +350,23 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 4. Frontend Web (Port 5180)
+# Verify the backend actually connected to Atlas before starting the frontend.
+ATLAS_READY=0
+for _ in $(seq 1 30); do
+  if curl -s -f "http://127.0.0.1:3001/ready" >/dev/null 2>&1; then
+    ATLAS_READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$ATLAS_READY" -ne 1 ]; then
+  log_error "MongoDB Atlas is not ready. Check backend/.env, Atlas credentials and network access."
+  exit 1
+fi
+log_success "MongoDB Atlas connected."
+
+# ------------------------------------------------------------------------------
+# 3. Frontend Web (Port 5180)
 # ------------------------------------------------------------------------------
 log_step "Starting Frontend Web (Vite Dev Server on port 5180)..."
 
@@ -456,7 +436,7 @@ echo -e "  --------------------------------------------------------------"
 printf "  %-17s %-7s %-30s %b\n" "Frontend Web" "5180" "http://localhost:5180" "${GREEN}Running (PID ${FRONTEND_CURRENT_PID})${RESET}"
 printf "  %-17s %-7s %-30s %b\n" "Backend API"  "3001" "http://localhost:3001" "${GREEN}Running (PID ${BACKEND_CURRENT_PID})${RESET}"
 printf "  %-17s %-7s %-30s %b\n" "AI Service"   "8000" "http://127.0.0.1:8000" "${GREEN}Running (PID ${AI_CURRENT_PID})${RESET}"
-printf "  %-17s %-7s %-30s %b\n" "MongoDB"      "27017" "mongodb://127.0.0.1:27017" "${GREEN}Connected${RESET}"
+printf "  %-17s %-7s %-30s %b\n" "MongoDB Atlas" "Cloud" "Atlas (external)" "${GREEN}Connected${RESET}"
 echo -e "  --------------------------------------------------------------"
 echo ""
 echo -e "  ${BOLD}Logs Directory:${RESET}  ${CYAN}$LOG_DIR${RESET}"

@@ -75,8 +75,8 @@ export function SignUpPage() {
       if (error instanceof ApiError) {
         if (error.statusCode === 409) {
           danger('Sign up failed', 'An account with this email already exists')
-        } else if (error.statusCode === 0) {
-          danger('Sign up failed', error.message)
+        } else if (error.statusCode === 0 || error.statusCode >= 500) {
+          danger('Server unavailable', 'The service may be starting. Please try again shortly.')
         } else {
           danger('Sign up failed', error.message)
         }

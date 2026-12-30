@@ -2,10 +2,33 @@
 set -euo pipefail
 
 # Refuse deployment with missing production configuration.
-: "${MONGODB_URI:?Set the hosted MongoDB connection string in Render}"
+: "${MONGODB_URI:?Set the MongoDB Atlas SRV connection string in Render}"
 : "${JWT_SECRET:?Set a strong secret in Render}"
 : "${ALLOWED_ORIGINS:?Set the exact Vercel frontend origin in Render}"
 
+# Check the Atlas URI before launching either process (never echo the URI).
+cd /app/backend
+node --input-type=module -e '
+  import { getAtlasUri } from "./src/config/database.js";
+  try { getAtlasUri(); } catch (error) { console.error(error.message); process.exit(1); }
+'
+# Seed before opening the public port, and only on an explicitly isolated demo service.
+if [[ "${ASIP_DEMO_MODE:-false}" == "true" ]]; then
+  node --input-type=module -e '
+    import { assertDemoDatabase, seedDemoUsers } from "./src/db/demoSeed.js";
+    import { connectDatabase, closeDatabase } from "./src/config/database.js";
+    import { ensureBaselineIndexes } from "./src/db/indexes.js";
+    try {
+      assertDemoDatabase();
+      const db = await connectDatabase();
+      if (!db) throw new Error("Demo database is unavailable");
+      await ensureBaselineIndexes(db);
+      await seedDemoUsers();
+    } finally {
+      await closeDatabase();
+    }
+  '
+fi
 export PORT="${PORT:-10000}"
 # Never expose the internal, unauthenticated inference API to the internet.
 export AI_SERVICE_URL=http://127.0.0.1:8000

@@ -114,7 +114,7 @@ flowchart TD
         TEMPORAL_EXT["Temporal Signal Extractors\n(Absence / Multi-Face / Consistency)"]
     end
 
-    subgraph Database ["Persistence Layer (MongoDB 8.0.4 :27017)"]
+    subgraph Database ["Persistence Layer (MongoDB Atlas)"]
         DB_USERS[("users / recruiters / candidates")]
         DB_SESSIONS[("interview_sessions")]
         DB_EVENTS[("monitoring_events")]
@@ -258,7 +258,7 @@ sequenceDiagram
     participant Front as React Frontend (:5180)
     participant Back as Node.js Backend (:3001)
     participant AI as Python AI Service (:8000)
-    participant DB as MongoDB (:27017)
+    participant DB as MongoDB Atlas
 
     Note over Candidate,Interviewer: Step 1: Session Initialization & WebRTC P2P
     Candidate->>Front: Joins Room with Auth Token
@@ -300,7 +300,7 @@ sequenceDiagram
 - **Node.js:** v18.0.0 or higher
 - **npm:** v9.0.0 or higher
 - **Python:** v3.11.0 or higher
-- **MongoDB:** v7.0.0 or v8.0.0+ Community Server
+- **MongoDB:** MongoDB Atlas cluster with a database user and SRV connection string
 - **Git:** Version control
 
 ---
@@ -333,7 +333,7 @@ Configure `backend/.env`:
 NODE_ENV=development
 PORT=3001
 ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5180
-MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB_NAME=interview_monitoring
 JWT_SECRET=your-secure-development-jwt-secret-minimum-32-chars
 JWT_EXPIRES_IN=24h
@@ -358,15 +358,13 @@ Verify that `ai-service/app/models/face_detection_yunet_2023mar.onnx` is present
 
 ### MongoDB Configuration
 
-Ensure MongoDB is installed and listening on `127.0.0.1:27017`:
+1. In MongoDB Atlas, create or select a cluster and a restricted database user with read/write access to `interview_monitoring`.
+2. Configure the Atlas IP access list for your development public IP and Render's outbound IP ranges.
+3. Select Connect → Drivers and copy the authenticated SRV URI into the ignored `backend/.env` file as `MONGODB_URI`. URL-encode credentials if needed.
+4. Enter the same Atlas URI privately in the Render service's `MONGODB_URI` environment variable. Never commit credentials.
+5. Check the backend's `/ready` endpoint for database connectivity.
 
-```bash
-# macOS (Homebrew)
-brew services start mongodb-community@8.0
-
-# Linux (systemd)
-sudo systemctl start mongod
-```
+No local MongoDB server is required or started.
 
 Baseline indexes are created automatically by the backend upon server startup.
 
@@ -379,19 +377,16 @@ Baseline indexes are created automatically by the backend upon server startup.
 For local development, execute each service in a separate terminal:
 
 ```bash
-# Terminal 1: MongoDB Daemon (if not running as a service)
-mongod --dbpath /path/to/data
-
-# Terminal 2: Python AI Service (Port 8000)
+# Terminal 1: Python AI Service (Port 8000)
 cd ai-service
 source venv/bin/activate
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-# Terminal 3: Node.js Backend (Port 3001)
+# Terminal 2: Node.js Backend (Port 3001)
 cd backend
 npm run dev
 
-# Terminal 4: Frontend Development Server (Port 5180)
+# Terminal 3: Frontend Development Server (Port 5180)
 cd frontend
 npm run dev
 ```

@@ -6,7 +6,7 @@
 #   - Frontend Web (Port 5180)
 #   - Backend API (Port 3001)
 #   - AI Service (Port 8000)
-#   - MongoDB (Port 27017 - only if managed by start.sh)
+#   - MongoDB Atlas is externally managed and is not stopped.
 #
 # Usage:
 #   ./stop.sh
@@ -134,7 +134,7 @@ stop_service() {
   fi
 
   # 2. Port fallback: verify port is cleared. If a process from this project is listening, stop it.
-  if [ "$svc" != "mongodb" ] && [ -n "$port" ] && command -v lsof >/dev/null 2>&1; then
+  if [ -n "$port" ] && command -v lsof >/dev/null 2>&1; then
     local lingering_pids
     lingering_pids=$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)
     if [ -n "$lingering_pids" ]; then
@@ -159,12 +159,7 @@ stop_service "backend" 3001
 # 3. AI Service (8000)
 stop_service "ai-service" 8000
 
-# 4. MongoDB (27017 - only if managed by start.sh)
-if [ -f "$PID_DIR/mongodb.pid" ]; then
-  stop_service "mongodb" 27017
-else
-  log_info "MongoDB is externally managed or system daemon; leaving untouched."
-fi
+log_info "MongoDB Atlas is externally managed; leaving it untouched."
 
 # Clean up any leftover PID files in .pids/
 if [ -d "$PID_DIR" ]; then

@@ -47,7 +47,7 @@ backend/
 
 - Node.js >= 18.0.0
 - npm >= 8.0.0
-- MongoDB Community Server (local) — see "MongoDB" below
+- MongoDB Atlas cluster — see "MongoDB" below
 
 ### Installation
 
@@ -64,23 +64,13 @@ npm install
 cp .env.example .env
 ```
 
-3. Configure `.env` as needed (defaults work for local development)
+3. Configure `.env` with your Atlas connection string; no local database fallback is available.
 
 ### MongoDB
 
-The backend uses MongoDB Community Server locally (approved development database; Atlas Free may be used for prototype use if local MongoDB is unavailable).
+The backend uses MongoDB Atlas exclusively. Create a dedicated Atlas database user with read/write access to `interview_monitoring`, allow your development and Render outbound IP addresses, and copy the SRV connection string from Atlas Connect → Drivers.
 
-Install MongoDB Community Server for Debian 12 (or use the official installer for your platform):
-
-```bash
-curl -o /tmp/mongodb.tgz https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-debian12-8.0.4.tgz
-tar -xzf /tmp/mongodb.tgz -C /tmp
-sudo install -m 755 /tmp/mongodb-linux-x86_64-debian12-8.0.4/bin/mongod /usr/local/bin/mongod
-mkdir -p ~/mongodb-data
-mongod --dbpath ~/mongodb-data --bind_ip 127.0.0.1 --port 27017 --fork --logpath ~/mongodb-data/mongod.log
-```
-
-The local development instance binds `127.0.0.1` only (no external exposure). Production deployments require authenticated, least-privilege credentials (TBD).
+Set `MONGODB_URI` privately in `backend/.env` and in Render. Its format is `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority`. Do not commit actual credentials.
 
 Verify the connection:
 
@@ -114,7 +104,7 @@ Run the test suite (app + persistence tests):
 npm test
 ```
 
-Persistence tests connect to `MONGODB_URI` (default `mongodb://127.0.0.1:27017`) and use a dedicated test database (`${MONGODB_DB_NAME}_test`, default `interview_monitoring_test`). The suite refuses to run against a database not ending in `_test` and drops the test database on completion. Test data is synthetic only (`@example.local` emails, demo names).
+Persistence tests need an explicitly exported `MONGODB_URI` for a dedicated **test Atlas cluster or restricted test database user**, not production credentials. The suites use dedicated databases ending in `_test`; some drop those test databases on completion. Test data is synthetic only. Do not run them against real candidate data.
 
 ### Stopping the server
 
@@ -205,7 +195,7 @@ GET /api
 | `NODE_ENV` | Environment mode | `development` | 3 |
 | `PORT` | Server port | `3001` | 3 |
 | `ALLOWED_ORIGINS` | CORS origins (comma-separated) | `http://localhost:5173` | 3 |
-| `MONGODB_URI` | MongoDB connection string | `mongodb://127.0.0.1:27017` | 5 |
+| `MONGODB_URI` | Authenticated MongoDB Atlas SRV connection string | Required (no default) | 5 |
 | `MONGODB_DB_NAME` | MongoDB database name | `interview_monitoring` | 5 |
 | `JWT_SECRET` | JWT signing secret (required for auth; generate with `openssl rand -hex 32`) | - | 6 |
 | `JWT_EXPIRES_IN` | Token expiry | `24h` (provisional dev default) | 6 |
@@ -360,7 +350,7 @@ Identifiers are application-generated UUID strings stored as `_id` (Database Spe
 - **Retention**: `retention_class`/`expires_at` fields are supported; no retention period implemented (TBD-004/DB-TBD-006). DB-VAL-009 (expired evidence access) applies to future review flows (Phase 17/18) — not implemented.
 - **Evidence storage**: MongoDB stores metadata/references only. The actual object-storage provider is TBD (DB-TBD-004).
 - **Deferred indexes**: IDX-USR-002, IDX-REC-002, IDX-CAN-002, IDX-EVT-004, IDX-EVT-005, IDX-ALT-003 — documented in `src/db/indexes.js`; create only when actual queries justify them.
-- **docker-compose.yml**: still references a missing ai-service Dockerfile (Phase 4 known issue); Docker is not used for MongoDB in this environment (mongod runs directly).
+- **docker-compose.yml**: still references a missing ai-service Dockerfile (Phase 4 known issue); MongoDB is hosted externally on Atlas.
 
 ## Troubleshooting
 

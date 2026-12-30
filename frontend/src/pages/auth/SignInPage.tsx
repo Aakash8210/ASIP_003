@@ -8,6 +8,9 @@ import { useAuth, getRoleDashboardPath } from '@/hooks/useAuth'
 import { useToast } from '@/components/ui/Toast'
 import { ApiError } from '@/lib/api'
 
+const isDemoSite = import.meta.env.VITE_DEMO_MODE === 'true'
+const demoSiteUrl = import.meta.env.VITE_DEMO_SITE_URL
+
 const DEMO_ACCOUNTS = [
   { role: 'hr', label: 'HR Demo', email: 'hr@demo.com', password: 'Demo123456' },
   { role: 'interviewer', label: 'Interviewer Demo', email: 'interviewer@demo.com', password: 'Demo123456' },
@@ -26,9 +29,9 @@ export function SignInPage() {
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {}
-    if (!email) {
+    if (!email.trim()) {
       newErrors.email = 'Email is required'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       newErrors.email = 'Please enter a valid email address'
     }
     if (!password) {
@@ -44,10 +47,12 @@ export function SignInPage() {
       const user = await login(emailValue, passwordValue)
       navigate(getRoleDashboardPath(String(user.role)), { replace: true })
     } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 0) {
-        danger('Sign in failed', error.message)
+      if (error instanceof ApiError && error.statusCode === 401) {
+        danger('Sign in failed', 'Invalid email or password. If you are new here, sign up first.')
+      } else if (error instanceof ApiError && (error.statusCode === 0 || error.statusCode >= 500)) {
+        danger('Server unavailable', 'The service may be starting. Please try again shortly.')
       } else {
-        danger('Sign in failed', 'Invalid email or password')
+        danger('Sign in failed', 'Unable to sign in. Please try again.')
       }
     } finally {
       setIsLoading(false)
@@ -57,7 +62,7 @@ export function SignInPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!validateForm()) return
-    await authenticate(email, password)
+    await authenticate(email.trim(), password)
   }
 
   const handleDemoLogin = async (demoEmail: string, demoPassword: string) => {
@@ -141,7 +146,7 @@ export function SignInPage() {
             </div>
 
             <Button type="submit" className="w-full" loading={isLoading} size="lg">
-              Sign in
+              {isLoading ? 'Connecting and signing in…' : 'Sign in'}
             </Button>
           </form>
 
@@ -154,8 +159,10 @@ export function SignInPage() {
             </p>
           </div>
         </CardContent>
+        {(import.meta.env.DEV || isDemoSite) && (
         <CardFooter className="pt-0">
           <div className="space-y-2 text-center text-sm text-surface-500 dark:text-surface-400">
+            {isDemoSite && <p>Public demo — use synthetic data only. Do not upload real interviews or personal data.</p>}
             <p className="font-medium">Demo accounts (password: Demo123456):</p>
             <div className="flex flex-wrap justify-center gap-2">
               {DEMO_ACCOUNTS.map((demo) => (
@@ -172,6 +179,12 @@ export function SignInPage() {
             </div>
           </div>
         </CardFooter>
+        )}
+        {!isDemoSite && !import.meta.env.DEV && demoSiteUrl && (
+          <CardFooter className="justify-center pt-0">
+            <a className="text-sm font-medium text-brand-600 dark:text-brand-400" href={demoSiteUrl}>Try the separate demo workspace</a>
+          </CardFooter>
+        )}
       </Card>
     </div>
     </div>

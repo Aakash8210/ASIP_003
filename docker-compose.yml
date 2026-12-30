@@ -1,22 +1,6 @@
 version: '3.8'
 
 services:
-  # MongoDB for local development
-  mongodb:
-    image: mongo:7
-    container_name: interview-mongodb
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongodb_data:/data/db
-    environment:
-      - MONGO_INITDB_DATABASE=interview_monitoring
-    healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   # Backend API (Node.js/Express)
   backend:
     build:
@@ -27,15 +11,16 @@ services:
       - "3001:3001"
     environment:
       - NODE_ENV=development
-      - MONGODB_URI=mongodb://mongodb:27017/interview_monitoring
+      - MONGODB_URI=${MONGODB_URI:?Set MongoDB Atlas URI in your shell or Compose .env}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-interview_monitoring}
+      - AI_SERVICE_URL=http://ai-service:8000
       - PORT=3001
       - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
     volumes:
       - ./backend:/app
       - /app/node_modules
     depends_on:
-      mongodb:
-        condition: service_healthy
+      - ai-service
     command: npm run dev
 
   # AI Service (Python/FastAPI)
@@ -71,6 +56,3 @@ services:
       - backend
       - ai-service
     command: npm run dev -- --host 0.0.0.0
-
-volumes:
-  mongodb_data:

@@ -117,6 +117,33 @@ export class ApiClient {
     return this.get(`${apiConfig.healthEndpoint}`)
   }
 
+  // Render's free service can take time to wake. Probe readiness without
+  // sending credentials repeatedly; never automatically replay a registration.
+  private async waitForAuthReady(): Promise<void> {
+    const deadline = Date.now() + 90_000
+    while (Date.now() < deadline) {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), Math.min(15_000, deadline - Date.now()))
+      try {
+        const body = await this.request<{ status: string }>('/ready', {
+          method: 'GET',
+          signal: controller.signal,
+          cache: 'no-store',
+        })
+        if (body?.status === 'ready') return
+        throw new ApiError('Server is not ready', 503)
+      } catch (error) {
+        if (!(error instanceof ApiError) || ![0, 429, 500, 502, 503, 504].includes(error.statusCode)) {
+          throw error
+        }
+      } finally {
+        clearTimeout(timer)
+      }
+      await new Promise(resolve => setTimeout(resolve, Math.min(2000, Math.max(0, deadline - Date.now()))))
+    }
+    throw new ApiError('The service is still starting. Please try again shortly.', 503)
+  }
+
   // Authentication (Phase 6)
   async register(data: {
     name: string
@@ -125,10 +152,12 @@ export class ApiClient {
     role: string
     company?: string
   }): Promise<AuthResponse> {
+    await this.waitForAuthReady()
     return this.post('/api/auth/register', data)
   }
 
   async login(data: { email: string; password: string }): Promise<AuthResponse> {
+    await this.waitForAuthReady()
     return this.post('/api/auth/login', data)
   }
 
