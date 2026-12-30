@@ -1,3 +1,4 @@
+import { mockAtlasUri } from './atlas-fixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -11,7 +12,7 @@ test('isolated demo seed is repeatable and authenticates all three roles', async
   const env = { ...process.env };
   Object.assign(process.env, {
     NODE_ENV: 'production', ASIP_DEMO_MODE: 'true', JWT_SECRET: randomUUID(),
-    MONGODB_DB_NAME: 'asip_test_demo', MONGODB_URI: 'mongodb+srv://test:fake@test.example.mongodb.net/',
+    MONGODB_DB_NAME: 'asip_test_demo', MONGODB_URI: mockAtlasUri(),
   });
   const collections = new Map();
   t.mock.method(MongoClient.prototype, 'connect', async () => {});

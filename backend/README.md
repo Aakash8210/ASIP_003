@@ -70,7 +70,7 @@ cp .env.example .env
 
 The backend uses MongoDB Atlas exclusively. Create a dedicated Atlas database user with read/write access to `interview_monitoring`, allow your development and Render outbound IP addresses, and copy the SRV connection string from Atlas Connect → Drivers.
 
-Set `MONGODB_URI` privately in `backend/.env` and in Render. Its format is `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority`. Do not commit actual credentials.
+Set `MONGODB_URI` privately in `backend/.env` and in Render. Use the authenticated SRV connection string from Atlas → Connect → Drivers. Do not commit actual credentials.
 
 Verify the connection:
 

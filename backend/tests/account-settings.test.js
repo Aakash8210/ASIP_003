@@ -1,3 +1,4 @@
+import { mockAtlasUri } from './atlas-fixture.js';
 import { once } from "node:events";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import app from '../src/app.js';
 test('profile updates and password-confirmed actions apply only to the signed-in user', async t => {
   const oldEnv = { ...process.env };
   process.env.JWT_SECRET = randomUUID();
-  process.env.MONGODB_URI = 'mongodb+srv://test:fake@test.example.mongodb.net/';
+  process.env.MONGODB_URI = mockAtlasUri();
   const password = randomUUID();
   const user = { _id: 'ash', role: 'interviewer', status: 'active', name: 'Ash', password_hash: await hashPassword(password) };
   const collection = {

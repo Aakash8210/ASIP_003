@@ -333,7 +333,8 @@ Configure `backend/.env`:
 NODE_ENV=development
 PORT=3001
 ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5180
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+# Paste the authenticated Atlas SRV connection string from Connect → Drivers.
+MONGODB_URI=
 MONGODB_DB_NAME=interview_monitoring
 JWT_SECRET=your-secure-development-jwt-secret-minimum-32-chars
 JWT_EXPIRES_IN=24h

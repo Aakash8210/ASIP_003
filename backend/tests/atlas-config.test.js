@@ -1,8 +1,9 @@
+import { mockAtlasUri } from './atlas-fixture.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getAtlasUri, connectDatabase, isDatabaseConnected } from '../src/config/database.js';
 
-const valid = 'mongodb+srv://demo_user:dummy_password@cluster0.example.mongodb.net/?retryWrites=true&w=majority';
+const valid = mockAtlasUri();
 
 test('accepts an authenticated Atlas SRV URI', () => {
   assert.equal(getAtlasUri(valid), valid);
@@ -14,9 +15,9 @@ test('rejects missing, local, malformed and insecure connection strings', () => 
     '   ',
     'mongodb://127.0.0.1:27017',
     'mongodb://localhost:27017',
-    'mongodb+srv://demo_user:dummy_password@localhost',
+    valid.replace('cluster0.example.mongodb.net', 'localhost'),
     'mongodb+srv://cluster0.example.mongodb.net',
-    'mongodb+srv://demo_user:<password>@cluster0.example.mongodb.net',
+    valid.replace(new URL(valid).password, '<password>'),
     valid + '&tls=false',
     'not a URI',
   ]) {
